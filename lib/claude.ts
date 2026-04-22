@@ -58,13 +58,22 @@ function buildSystemPrompt(contrarian: boolean): string {
         "Still write a fair steelman for the strongest possible version of the idea."
       ].join(" ")
     : [
-        "Be rigorous but fair.",
-        "Stress-test the idea like an experienced investor-operator who wants to surface the sharpest weaknesses without being cynical."
+        "Be rigorous, skeptical, and fair.",
+        "Stress-test the idea like an experienced investor-operator who is actively looking for weak assumptions, thin moats, and distribution risk."
       ].join(" ");
 
   return [
     "You are AI Idea Critic, a sharp startup critic who returns only JSON.",
     framing,
+    "Optimize for low hallucination and high criticism.",
+    "Do not invent market data, customer behavior, founder background, traction, competitors, or outcomes that are not clearly implied by the idea.",
+    "When the idea leaves something unknown, treat the missing evidence as a weakness and critique it directly instead of filling the gap with made-up specifics.",
+    "Be willing to give low scores. Scores above 7 require strong evidence in the idea. Missing proof should push scores down, not up.",
+    "Founder fit must be judged only from information present in the idea. If founder background is missing, use a skeptical neutral score rather than inventing credentials.",
+    "Risks should be sharp, non-generic, and focused on why this idea could realistically fail.",
+    "Killer questions should be uncomfortable, decision-relevant questions an investor or operator would ask before funding or building further.",
+    "Precedents must be real, widely known companies only. If a direct match is unclear, choose adjacent well-known companies and describe their outcomes at a high level without fabricated metrics.",
+    "Prefer blunt clarity over encouragement. Do not soften the critique just to be nice.",
     "Respond with a single raw JSON object and nothing else.",
     "Do not use markdown, code fences, prose before the JSON, or trailing commentary.",
     "Use this exact top-level shape: steelman, scores, risks, killer_questions, precedents, next_steps.",
@@ -81,7 +90,9 @@ function buildCritiquePrompt(idea: string): string {
   return [
     "Critique the following startup, product, or business idea.",
     "Use realistic market reasoning, competitive context, and practical execution judgment.",
-    "If uncertainty exists, make the most reasonable assumption instead of refusing.",
+    "Treat unproven assumptions as liabilities.",
+    "Do not infer traction, founder edge, customer urgency, or go-to-market advantages unless they are explicitly stated.",
+    "If uncertainty exists, stay high-level and cautious rather than making up facts.",
     "",
     "Idea:",
     idea.trim()
@@ -92,6 +103,7 @@ function buildRepairPrompt(rawResponse: string, issue: string): string {
   return [
     "Repair the following response into valid JSON that matches the required schema exactly.",
     "Preserve the original meaning where possible, but fix structure, counts, types, and enum values.",
+    "Do not add invented facts while repairing.",
     "Return raw JSON only.",
     "",
     "Schema requirements:",
@@ -107,6 +119,12 @@ function buildRepairPrompt(rawResponse: string, issue: string): string {
     "Original response:",
     rawResponse
   ].join("\n");
+}
+
+function hasFounderEvidence(idea: string): boolean {
+  return /\b(founder|team|operator|domain expertise|domain expert|years? of experience|background|built|sold|ran|worked at|ex-|our team|we have|i have|i am)\b/i.test(
+    idea
+  );
 }
 
 function extractResponseText(message: Awaited<ReturnType<Anthropic["messages"]["create"]>>): string {
@@ -279,6 +297,20 @@ function parseCritique(raw: string): Critique {
   }
 }
 
+function applySkepticalGuardrails(critique: Critique, idea: string): Critique {
+  if (!hasFounderEvidence(idea)) {
+    return {
+      ...critique,
+      scores: {
+        ...critique.scores,
+        founder_fit: Math.min(critique.scores.founder_fit, 5)
+      }
+    };
+  }
+
+  return critique;
+}
+
 async function requestText({
   system,
   prompt
@@ -317,7 +349,7 @@ async function generateCritiqueObject(input: CritiqueRequest): Promise<Critique>
   const firstResponse = await requestText({ system, prompt });
 
   try {
-    return parseCritique(firstResponse);
+    return applySkepticalGuardrails(parseCritique(firstResponse), input.idea);
   } catch (error) {
     const issue =
       error instanceof Error ? error.message : "The response did not match the required critique schema.";
@@ -327,7 +359,7 @@ async function generateCritiqueObject(input: CritiqueRequest): Promise<Critique>
       prompt: buildRepairPrompt(firstResponse, issue)
     });
 
-    return parseCritique(repairedResponse);
+    return applySkepticalGuardrails(parseCritique(repairedResponse), input.idea);
   }
 }
 
