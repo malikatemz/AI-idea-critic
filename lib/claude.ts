@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-const MODEL = "claude-sonnet-4-20250514";
-const MAX_TOKENS = 1_800;
+const MODEL = "claude-sonnet-4-5";
+const MAX_TOKENS = 2_200;
 
 const SCORE_FIELDS = [
   "problem",
@@ -354,6 +354,9 @@ async function generateCritiqueObject(input: CritiqueRequest): Promise<Critique>
     const issue =
       error instanceof Error ? error.message : "The response did not match the required critique schema.";
 
+    // Brief delay before repair call to avoid rate-limit cascade
+    await new Promise((r) => setTimeout(r, 1000));
+
     const repairedResponse = await requestText({
       system: "You are a strict JSON repair assistant.",
       prompt: buildRepairPrompt(firstResponse, issue)
@@ -387,3 +390,4 @@ export async function generateCritiqueStream(input: CritiqueRequest): Promise<Re
   const critique = await generateCritiqueObject(input);
   return streamJson(critique);
 }
+

@@ -30,14 +30,13 @@ export async function POST(request: Request) {
     return badRequest("Idea text is required.");
   }
 
-  if (typeof contrarian !== "boolean") {
-    return badRequest("contrarian must be a boolean.");
-  }
+  // contrarian is optional — defaults to false if omitted or wrong type
+  const contrarianBool = typeof contrarian === "boolean" ? contrarian : false;
 
   try {
     const stream = await generateCritiqueStream({
       idea: idea.trim(),
-      contrarian
+      contrarian: contrarianBool
     });
 
     return new Response(stream, {

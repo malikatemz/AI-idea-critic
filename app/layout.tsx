@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
+import { IBM_Plex_Sans, Syne } from "next/font/google";
 import "./globals.css";
 
 const bodyFont = IBM_Plex_Sans({
@@ -8,10 +8,10 @@ const bodyFont = IBM_Plex_Sans({
   weight: ["400", "500", "600", "700"]
 });
 
-const displayFont = Space_Grotesk({
+const displayFont = Syne({
   subsets: ["latin"],
   variable: "--font-display",
-  weight: ["500", "700"]
+  weight: ["500", "700", "800"]
 });
 
 export const metadata: Metadata = {
